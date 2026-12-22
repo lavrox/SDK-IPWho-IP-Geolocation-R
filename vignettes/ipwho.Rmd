@@ -1,0 +1,149 @@
+---
+title: "Getting started with ipwho"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with ipwho}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+The ipwho package looks up the location and network details of IPv4 and IPv6
+addresses with the [IPWho.org](https://www.ipwho.org) API and returns them as
+data frames. This vignette shows the three lookup functions and how to read the
+result. The lookup chunks are not run when the vignette is built, because they
+need a network connection and an API key. The parsing chunks run offline on a
+saved response.
+
+## Get an API key
+
+A free key is available at <https://www.ipwho.org/free-plan>. Store it in the
+`IPWHO_API_KEY` environment variable, for example in your `.Renviron` file, so
+that it never appears in your scripts:
+
+```
+IPWHO_API_KEY=your-key-here
+```
+
+The package sends the key in the `X-API-Key` request header. It does not put
+the key in the URL, and error messages never contain it.
+
+## Look up one address
+
+```{r, eval = FALSE}
+library(ipwho)
+
+ipwho_lookup("76.102.11.203")
+```
+
+The result is a data frame with one row. `ipwho_parse()` builds the same data
+frame from a response you already have, so the next chunk runs offline on a
+shortened saved response for that address:
+
+```{r}
+library(ipwho)
+
+saved <- '{"success":true,"data":{"ip":"76.102.11.203",
+  "geoLocation":{"continent":"North America","continentCode":"NA",
+    "country":"United States","countryCode":"US","capital":"Washington",
+    "region":"California","regionCode":"CA","city":"Los Altos",
+    "postal_Code":"94022","dial_code":"+1","is_in_eu":false,
+    "latitude":37.3793,"longitude":-122.12,"accuracy_radius":10},
+  "timezone":{"time_zone":"America/Los_Angeles","abbr":"PST","offset":-28800,
+    "is_dst":false,"utc":"-08:00","current_time":"2026-12-21T18:31:06-08:00"},
+  "flag":{"flag_unicode":"U+1F1FA U+1F1F8"},
+  "currency":{"code":"USD","symbol":"$","name":"US Dollar",
+    "name_plural":"US dollars"},
+  "connection":{"asn_number":7922,
+    "asn_org":"Comcast Cable Communications, LLC","isp":"Comcast Cable",
+    "org":"Comcast Cable","domain":"comcast.net",
+    "connection_type":"Cable/DSL"}}}'
+
+res <- ipwho_parse(saved)
+res[, c("ip", "country", "region", "city", "latitude", "longitude")]
+res[, c("time_zone", "utc_offset", "currency_code", "asn_number", "asn_org")]
+```
+
+Column names are the API's field names in snake_case, for example
+`postal_Code` becomes `postal_code`. Numbers come back as numbers, so
+`latitude` and `asn_number` can be used directly.
+
+## Missing values
+
+Not every address has every field. `region` and `city` in particular can be
+empty, and so can the currency and the coordinates. Missing values are `NA`
+with the column's usual type, so filtering and summaries behave normally:
+
+```{r}
+# A constructed response for an address with no region or city.
+sparse <- '{"success":true,"data":{"ip":"192.0.2.1",
+  "geoLocation":{"country":"United States","countryCode":"US",
+    "region":null,"city":null}}}'
+
+ipwho_parse(sparse)[, c("ip", "country", "region", "city")]
+```
+
+## Look up your own address
+
+```{r, eval = FALSE}
+ipwho_me()
+```
+
+`ipwho_me()` returns the public address your request comes from, which is the
+address of your network and not of the machine itself if you are behind a
+router or proxy.
+
+## Look up many addresses
+
+```{r, eval = FALSE}
+ips <- c("76.102.11.203", "1.1.1.1")
+res <- ipwho_bulk(ips)
+res[, c("ip", "success", "country", "asn_org")]
+```
+
+`ipwho_bulk()` returns one row per address, in the order the API returns them
+(a warning is given if the row count does not match). An
+address the API rejects, such as one that is malformed or reserved, gives a row
+with `success = FALSE` and the API's explanation in `message`. The other
+columns are `NA` for that row.
+
+Long vectors are split into several requests of `chunk_size` addresses each
+(50 by default) and the rows are combined.
+
+## The network columns
+
+`asn_number` and `asn_org` give the autonomous system, the network that
+announces the address, and `isp`, `org` and `domain` give the names attached to
+it. `connection_type` is `"Cable/DSL"`, `"Cellular"`, `"Corporate"`,
+`"Satellite"` or `NA`. It is the connection type reported by the network
+database. `"Corporate"` is a broad label and does not say what kind of network
+it is.
+
+## Errors
+
+A single lookup that the API refuses stops with an error of class
+`ipwho_error`, with the HTTP status in the message:
+
+```{r, eval = FALSE}
+res <- tryCatch(
+  ipwho_lookup("not-an-address"),
+  ipwho_error = function(e) {
+    message("Lookup failed: ", conditionMessage(e))
+    NULL
+  }
+)
+```
+
+A wrong key gives HTTP 401, and going over your plan's rate limit gives
+HTTP 429. Wait and try again after a 429. With no key set, the functions stop
+before sending a request, and a connection failure raises the error of the
+httr2 package instead.
+
+## Accuracy
+
+IP geolocation is an estimate. The `accuracy_radius` column is the radius around
+the coordinates that the database reports for the address.
+Treat city and coordinates as approximate.
