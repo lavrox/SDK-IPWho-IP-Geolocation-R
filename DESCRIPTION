@@ -1,0 +1,24 @@
+Package: ipwho
+Title: IP Geolocation Lookups with the 'IPWho.org' API
+Version: 0.1.0
+Authors@R: c(
+    person("Gyanaa", "TODO-SURNAME", email = "TODO-EMAIL@example.invalid",
+           role = c("aut", "cre")),
+    person("IPWho Contributors", role = "cph"))
+Description: Look up the location and network details of IPv4 and IPv6
+    addresses with the 'IPWho.org' <https://www.ipwho.org> web API and get the
+    results back as data frames. Covers single lookups, the caller's own
+    address, and bulk lookups. Each row holds country, region, city,
+    coordinates, time zone, currency, flag and autonomous system (network)
+    fields. An API key is required; a free key is available from
+    <https://www.ipwho.org/free-plan>. The API is described at
+    <https://www.ipwho.org/docs>.
+License: MIT + file LICENSE
+URL: https://www.ipwho.org, https://github.com/lavrox/SDK-IPWho-IP-Geolocation-R
+BugReports: https://github.com/lavrox/SDK-IPWho-IP-Geolocation-R/issues
+Depends: R (>= 4.1.0)
+Imports: httr2 (>= 1.0.0), jsonlite, utils
+Suggests: knitr, rmarkdown, testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+Encoding: UTF-8
