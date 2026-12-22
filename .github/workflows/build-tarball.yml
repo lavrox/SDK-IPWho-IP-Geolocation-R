@@ -1,0 +1,44 @@
+name: Build CRAN tarball
+
+# Manual only. Builds the source tarball with `R CMD build` (the file CRAN and
+# win-builder take) and keeps it as an artifact. It does not publish or upload
+# anywhere.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::knitr, any::rmarkdown
+          needs: build
+      - name: Build the tarball
+        run: |
+          mkdir -p "$RUNNER_TEMP/tarball"
+          cd "$RUNNER_TEMP/tarball"
+          R CMD build "$GITHUB_WORKSPACE"
+          sha256sum ./*.tar.gz | tee SHA256SUMS
+          {
+            echo "### Tarball"
+            echo '```'
+            cat SHA256SUMS
+            echo '```'
+            echo "Commit: $GITHUB_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipwho-tarball
+          path: ${{ runner.temp }}/tarball/*
+          if-no-files-found: error
+          retention-days: 14
