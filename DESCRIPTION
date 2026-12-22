@@ -2,7 +2,7 @@ Package: ipwho
 Title: IP Geolocation Lookups with the 'IPWho.org' API
 Version: 0.1.0
 Authors@R: c(
-    person("Gyanaa", "TODO-SURNAME", email = "TODO-EMAIL@example.invalid",
+    person("Gyanaa", "Vaibhav", email = "listings@lavrox.com",
            role = c("aut", "cre")),
     person("IPWho Contributors", role = "cph"))
 Description: Look up the location and network details of IPv4 and IPv6
